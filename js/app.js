@@ -23,6 +23,20 @@
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
+  // 中文条号转数字
+  function cn2numLocal(s) {
+    var d = { 零: 0, 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
+    var total = 0, section = 0, num = 0;
+    for (var i = 0; i < s.length; i++) {
+      var ch = s[i];
+      if (d[ch] !== undefined) num = d[ch];
+      else if (ch === '十') { section += (num || 1) * 10; num = 0; }
+      else if (ch === '百') { section += (num || 1) * 100; num = 0; }
+      else if (ch === '千') { section += (num || 1) * 1000; num = 0; }
+    }
+    return section + num;
+  }
+
   function catById(id) {
     for (var i = 0; i < state.categories.length; i++) {
       if (state.categories[i].id === id) return state.categories[i];
@@ -97,6 +111,13 @@
           '</div>' +
         '</header>' +
 
+        '<a class="law-entry" href="#/laws">' +
+          '<span class="le-icon">📖</span>' +
+          '<span class="le-main"><b>民法典全文 · 1260 条</b>' +
+          '<small>按七编章节浏览，或输入条号/关键词查原文</small></span>' +
+          '<span class="le-arrow">›</span>' +
+        '</a>' +
+
         '<section class="section">' +
           '<div class="section-head"><h2>按类别查找</h2><a href="#/categories">全部 ›</a></div>' +
           '<div class="cat-grid">' + catGridInternal() + '</div>' +
@@ -135,6 +156,190 @@
       var btn = e.target.closest('.chip');
       if (btn) location.hash = '#/search/' + encodeURIComponent(btn.getAttribute('data-q'));
     });
+  }
+
+  // ---------- 民法典全文 ----------
+  var BOOK_ICONS = ['📋', '🏠', '📝', '👤', '💑', '📜', '⚖️'];
+
+  function renderLawsHome() {
+    var structure = global.__lawStructure || [];
+    var meta = global.__lawMeta || {};
+    var booksHtml = structure.map(function (b, i) {
+      var count = b.sections.reduce(function (s, sec) { return s + sec.articles.length; }, 0);
+      return '<a class="law-book-row" href="#/laws/book/' + i + '">' +
+        '<span class="lb-icon">' + (BOOK_ICONS[i] || '📖') + '</span>' +
+        '<span class="row-main"><b>' + esc(b.name) + '</b>' +
+        '<small>' + b.sections.length + ' 章 · ' + count + ' 条</small></span>' +
+        '<span class="row-arrow">›</span></a>';
+    }).join('');
+
+    app.innerHTML =
+      '<div class="view laws-view">' +
+        '<div class="view-head"><h1>民法典全文</h1>' +
+        '<p>《中华人民共和国民法典》共 ' + (meta.articleCount || 1260) + ' 条，2021 年 1 月 1 日起施行</p></div>' +
+        '<div class="law-search-wrap">' +
+          '<form class="law-search-form" id="lawSearchForm">' +
+            '<span class="s-icon">🔍</span>' +
+            '<input id="lawSearchInput" type="search" placeholder="输入条号或关键词，如 第585条 / 违约金" autocomplete="off">' +
+            '<button type="submit">查</button>' +
+          '</form>' +
+        '</div>' +
+        '<div class="section-title">按编浏览</div>' +
+        '<div class="card-list">' + booksHtml + '</div>' +
+        disclaimerHtml() +
+      '</div>';
+    var form = document.getElementById('lawSearchForm');
+    if (form) form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var q = (document.getElementById('lawSearchInput').value || '').trim();
+      if (q) location.hash = '#/lawsearch/' + encodeURIComponent(q);
+    });
+  }
+
+  function renderLawBook(bookIdx) {
+    var structure = global.__lawStructure || [];
+    var book = structure[bookIdx];
+    if (!book) return renderNotFound();
+    var sectionsHtml = book.sections.map(function (sec, si) {
+      return '<a class="law-section-row" href="#/laws/book/' + bookIdx + '/section/' + si + '">' +
+        '<span class="row-main"><b>' + esc(sec.name) + '</b>' +
+        '<small>' + sec.articles.length + ' 条</small></span>' +
+        '<span class="row-arrow">›</span></a>';
+    }).join('');
+    app.innerHTML =
+      '<div class="view laws-view">' +
+        '<div class="view-head"><a class="back" href="#/laws">‹</a>' +
+        '<div><h1>' + esc(book.name) + '</h1><p>' + book.sections.length + ' 章 · 点章节查看条文</p></div></div>' +
+        '<div class="card-list">' + sectionsHtml + '</div>' +
+        disclaimerHtml() +
+      '</div>';
+  }
+
+  function renderLawSection(bookIdx, sectionIdx) {
+    var structure = global.__lawStructure || [];
+    var book = structure[bookIdx];
+    var sec = book && book.sections[sectionIdx];
+    if (!sec) return renderNotFound();
+    api.getArticlesBySection(bookIdx, sectionIdx).then(function (articles) {
+      var list = articles.map(function (a) {
+        return '<a class="law-article-row" href="#/law/' + a.n + '">' +
+          '<span class="law-num">第' + a.n + '条</span>' +
+          '<span class="law-preview">' + esc(a.t.replace(/\n/g, ' ').slice(0, 46)) + '…</span>' +
+          '<span class="row-arrow">›</span></a>';
+      }).join('');
+      app.innerHTML =
+        '<div class="view laws-view">' +
+          '<div class="view-head"><a class="back" href="#/laws/book/' + bookIdx + '">‹</a>' +
+          '<div><h1>' + esc(sec.name) + '</h1><p>' + esc(book.name) + ' · ' + sec.articles.length + ' 条</p></div></div>' +
+          '<div class="card-list">' + list + '</div>' +
+          disclaimerHtml() +
+        '</div>';
+    });
+  }
+
+  // 单条法条详情
+  function renderLawDetail(num) {
+    api.getLawByNumber(num).then(function (law) {
+      if (!law) return renderNotFound();
+      var path = lawPathOf(law.n);
+      var paras = law.t.split('\n').filter(Boolean);
+      var body = paras.map(function (p) {
+        return '<p class="law-para">' + esc(p) + '</p>';
+      }).join('');
+      app.innerHTML =
+        '<div class="view law-detail-view">' +
+          '<div class="view-head"><a class="back" href="javascript:history.back()">‹</a>' +
+          '<div><h1>第' + law.n + '条</h1><p>' + esc(path) + '</p></div></div>' +
+          '<div class="law-full-card">' + body + '</div>' +
+          '<div class="law-actions">' +
+            '<button class="btn-ghost" id="copyLawBtn">📋 复制条文</button>' +
+            '<a class="btn-ghost" href="#/lawsearch/' + encodeURIComponent('第' + law.n + '条') + '">🔍 相关条文</a>' +
+          '</div>' +
+          disclaimerHtml() +
+        '</div>';
+      var copyBtn = document.getElementById('copyLawBtn');
+      if (copyBtn) copyBtn.addEventListener('click', function () {
+        var text = '《中华人民共和国民法典》第' + law.n + '条\n' + law.t +
+          '\n\n（普法参考，以全国人大官方文本为准）';
+        copyText(text, copyBtn, '已复制条文');
+      });
+    });
+  }
+
+  // 全文检索结果
+  function renderLawSearch(query) {
+    app.innerHTML =
+      '<div class="view laws-view">' +
+        '<div class="view-head"><a class="back" href="#/laws">‹</a>' +
+        '<div><h1>全文检索</h1><p>在 1260 条原文中查找"' + esc(query) + '"</p></div></div>' +
+        '<div class="law-search-wrap">' +
+          '<form class="law-search-form" id="lawSearchForm2">' +
+            '<span class="s-icon">🔍</span>' +
+            '<input id="lawSearchInput2" type="search" value="' + escapeAttr(query) + '" autocomplete="off">' +
+            '<button type="submit">查</button>' +
+          '</form>' +
+        '</div>' +
+        '<div id="lawSearchResults"><div class="loading">检索中…</div></div>' +
+        disclaimerHtml() +
+      '</div>';
+    var form = document.getElementById('lawSearchForm2');
+    if (form) form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var q = (document.getElementById('lawSearchInput2').value || '').trim();
+      if (q) location.hash = '#/lawsearch/' + encodeURIComponent(q);
+    });
+    api.searchLaws(query).then(function (list) {
+      var box = document.getElementById('lawSearchResults');
+      if (!box) return;
+      if (!list.length) {
+        box.innerHTML = '<div class="no-result">未找到相关条文<br><span>试试更简短的关键词，或按条号查询</span></div>';
+        return;
+      }
+      var html = '<div class="result-count">找到 ' + list.length + ' 条相关条文</div><div class="card-list">';
+      list.forEach(function (a) {
+        var path = lawPathOf(a.n);
+        var text = a.t.replace(/\n/g, ' ');
+        // 高亮匹配词（简单处理：整词标红）
+        html += '<a class="law-result-row" href="#/law/' + a.n + '">' +
+          '<span class="law-num">第' + a.n + '条</span>' +
+          '<span class="row-main"><small class="law-path">' + esc(path) + '</small>' +
+          '<span class="law-preview">' + esc(text.slice(0, 70)) + '…</span></span>' +
+          '<span class="row-arrow">›</span></a>';
+      });
+      html += '</div>';
+      box.innerHTML = html;
+    });
+  }
+
+  function lawPathOf(n) {
+    var st = global.__lawStructure || [];
+    for (var b = 0; b < st.length; b++) {
+      for (var s = 0; s < st[b].sections.length; s++) {
+        if (st[b].sections[s].articles.indexOf(n) >= 0) {
+          return st[b].name + ' · ' + st[b].sections[s].name;
+        }
+      }
+    }
+    return '中华人民共和国民法典';
+  }
+
+  // 复制文本（通用）
+  function copyText(text, btn, doneLabel) {
+    var old = btn.textContent;
+    function done() {
+      btn.textContent = doneLabel || '已复制';
+      setTimeout(function () { btn.textContent = old; }, 1800);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(function () { fallback(); });
+    } else { fallback(); }
+    function fallback() {
+      var ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); done(); } catch (e) {}
+      document.body.removeChild(ta);
+    }
   }
 
   // ---------- 分类浏览 ----------
@@ -266,8 +471,16 @@
     var fav = api.isFavorite(issue.id);
 
     var lawsHtml = (issue.laws || []).map(function (law) {
-      return '<div class="law-card">' +
-        '<div class="law-code">📖 ' + esc(law.code) + '</div>' +
+      // 解析"《民法典》第X条"里的条号，链接到全文原文
+      var num = null;
+      var m = String(law.code).match(/第([一二三四五六七八九十百千万零\d]+)条/);
+      if (m && String(law.code).indexOf('民法典') >= 0) {
+        num = /^\d+$/.test(m[1]) ? parseInt(m[1], 10) : cn2numLocal(m[1]);
+      }
+      var codeHtml = num
+        ? '<a class="law-code law-code-link" href="#/law/' + num + '">📖 ' + esc(law.code) + ' <span>查看原文 ›</span></a>'
+        : '<div class="law-code">📖 ' + esc(law.code) + '</div>';
+      return '<div class="law-card">' + codeHtml +
         '<p class="law-text">' + esc(law.text) + '</p>' +
         '<div class="law-note">⚠ ' + esc(law.note || D.LAW_NOTE) + '</div>' +
       '</div>';
@@ -447,6 +660,7 @@
   function updateNav(hash) {
     var tab = 'home';
     if (hash.indexOf('#/categories') === 0 || hash.indexOf('#/category/') === 0) tab = 'categories';
+    else if (hash.indexOf('#/laws') === 0 || hash.indexOf('#/law/') === 0 || hash.indexOf('#/lawsearch') === 0) tab = 'laws';
     else if (hash.indexOf('#/search') === 0) tab = 'search';
     else if (hash.indexOf('#/profile') === 0) tab = 'profile';
     else if (hash.indexOf('#/detail/') === 0) tab = '';
@@ -462,6 +676,14 @@
     updateNav(hash);
 
     if (hash === '#/' || hash === '' ) { renderHome(); }
+    else if (hash === '#/laws') { renderLawsHome(); }
+    else if (hash.indexOf('#/laws/book/') === 0) {
+      var bp = hash.split('/');
+      if (bp[4] === 'section') renderLawSection(parseInt(bp[3], 10), parseInt(bp[5], 10));
+      else renderLawBook(parseInt(bp[3], 10));
+    }
+    else if (hash.indexOf('#/law/') === 0) { renderLawDetail(parseInt(hash.split('/')[2], 10)); }
+    else if (hash.indexOf('#/lawsearch/') === 0) { renderLawSearch(decodeURIComponent(hash.split('/')[2])); }
     else if (hash === '#/categories') { renderCategories(); }
     else if (hash.indexOf('#/category/') === 0) { renderCategory(decodeURIComponent(hash.split('/')[2])); }
     else if (hash.indexOf('#/search/') === 0) {
@@ -479,6 +701,11 @@
     // 预加载全部议题，供首页/收藏列表快速取用
     global.__allIssues = D.ISSUES;
     state.categories = D.CATEGORIES;
+    // 预加载民法典全文结构与元信息（供法条浏览/路径反查）
+    if (global.CIVIL_CODE) {
+      global.__lawStructure = global.CIVIL_CODE.structure;
+      global.__lawMeta = global.CIVIL_CODE.meta;
+    }
 
     api.getCategories().then(function (cats) {
       state.categories = cats;
