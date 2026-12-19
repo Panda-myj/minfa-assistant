@@ -1,0 +1,23 @@
+# 依赖与构建产物
+node_modules/
+dist/
+build/
+*.log
+
+# 系统 / 编辑器
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# 本地测试与临时文件
+_test*.js
+_shot*.png
+_smoke.js
+_coverage.js
+_audit.js
+
+# 个人环境
+.env
+.env.local
