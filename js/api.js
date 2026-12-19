@@ -2,7 +2,7 @@
  * api.js —— 可替换的数据访问层 (Data Provider)
  * ------------------------------------------------------------------
  * 目标：把"数据从哪来"和"界面怎么用"解耦。
- * 默认实现 LocalProvider 使用 data.js 的结构化示例数据 + localStorage。
+ * 默认实现 LocalProvider 使用 data.js（场景解读）+ laws.js（民法典1260条全文）+ localStorage。
  * 若接入真实后端，只需实现同样的方法并替换：
  *     window.DataAPI = new RemoteProvider('https://your-api.example.com');
  * 界面层 (app.js) 只依赖 window.DataAPI 暴露的异步接口，无需改动。
@@ -11,6 +11,21 @@
   'use strict';
 
   var D = global.MINFA_DATA;
+  var C = global.CIVIL_CODE || { articles: [], structure: [], meta: {} };
+
+  // 条号中文转数字（支持"第x条"查询）
+  function cn2num(s) {
+    var d = { 零: 0, 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
+    var total = 0, section = 0, num = 0;
+    for (var i = 0; i < s.length; i++) {
+      var ch = s[i];
+      if (d[ch] !== undefined) num = d[ch];
+      else if (ch === '十') { section += (num || 1) * 10; num = 0; }
+      else if (ch === '百') { section += (num || 1) * 100; num = 0; }
+      else if (ch === '千') { section += (num || 1) * 1000; num = 0; }
+    }
+    return section + num;
+  }
 
   // ---------- 通用小工具 ----------
   function delay(ms) {
@@ -89,6 +104,62 @@
     return score;
   }
 
+  // 生活口语 -> 法条术语同义词映射（检索时扩展查询词）
+  var SYNONYMS = {
+    '押金': ['押金', '保证金', '定金'], '拖欠工资': ['劳动报酬', '工资', '劳务报酬'],
+    '工资': ['劳动报酬', '工资'], '辞退': ['解除劳动合同', '解除劳动关系'],
+    '离婚冷静期': ['离婚登记', '三十日', '撤回离婚登记申请'], '离婚': ['离婚', '离婚登记'],
+    '高空抛物': ['高空抛物', '抛掷物', '坠落物', '建筑物'], '被狗咬': ['饲养动物', '动物损害'],
+    '出轨': ['重婚', '与他人同居', '离婚'], '家暴': ['家庭暴力', '实施家庭暴力'],
+    '彩礼': ['彩礼', '按照习俗给付的彩礼'], '继承': ['继承', '遗产'],
+    '遗嘱': ['遗嘱', '遗赠'], '买房': ['不动产', '房屋', '买卖合同'],
+    '租房': ['租赁', '承租人', '出租人'], '房东': ['出租人', '租赁'],
+    '违约金': ['违约金', '损失赔偿'], '合同违约': ['违约', '不履行', '违约责任'],
+    '定金': ['定金', '订金'], '工伤': ['工伤保险', '用人单位'],
+    '交通事故': ['机动车', '交通事故', '损害赔偿'], '医疗事故': ['医疗损害', '医疗机构'],
+    '名誉': ['名誉权', '侮辱', '诽谤'], '隐私': ['隐私权', '个人信息'],
+    '肖像': ['肖像权', '肖像'], '网络暴力': ['网络', '名誉权', '侮辱', '诽谤'],
+    '个人信息': ['个人信息', '隐私权'], '宠物': ['饲养动物', '动物'],
+    '借条': ['借款合同', '借贷'], '欠钱': ['借款', '债务', '债权债务'],
+    '担保': ['保证', '担保物权', '抵押'], '抵押': ['抵押', '担保物权']
+  };
+  function buildSearchTerms(raw) {
+    var terms = [];
+    function add(t) {
+      t = normalizeQuery(t);
+      if (t.length >= 2 && terms.indexOf(t) < 0) terms.push(t);
+    }
+    add(raw);
+    // 口语同义词扩展
+    Object.keys(SYNONYMS).forEach(function (k) {
+      if (raw.indexOf(k) >= 0) {
+        SYNONYMS[k].forEach(add);
+      }
+    });
+    // 长句按标点切分后，每段单独作为查询词
+    String(raw).split(/[\s，。！？、；：,.;!?（）()《》]+/).forEach(add);
+    return terms;
+  }
+
+  // 按条号定位条文（二分查找，articles 按 n 升序）
+  function lawByNumber(n) {
+    if (!n || n < 1 || n > C.articles.length) return null;
+    return C.articles[n - 1] || null;
+  }
+
+  // 反查条文所属编名（用于筛选/展示）
+  function lawPath(law) {
+    for (var b = 0; b < C.structure.length; b++) {
+      var secs = C.structure[b].sections;
+      for (var s = 0; s < secs.length; s++) {
+        if (secs[s].articles.indexOf(law.n) >= 0) {
+          return [C.structure[b].name, secs[s].name];
+        }
+      }
+    }
+    return ['民法典', '条文'];
+  }
+
   // ---------- 默认本地实现 ----------
   function LocalProvider() {
     this.name = 'LocalProvider';
@@ -144,6 +215,78 @@
       var self = this;
       return this.search(query).then(function (list) {
         return { query: query, best: list[0] || null, candidates: list.slice(0, 6) };
+      });
+    },
+
+    // ---------- 民法典全文 ----------
+    getLawMeta: function () {
+      return delay(30).then(function () { return clone(C.meta); });
+    },
+
+    getStructure: function () {
+      return delay(40).then(function () { return clone(C.structure); });
+    },
+
+    getArticlesBySection: function (bookIdx, sectionIdx) {
+      return delay(40).then(function () {
+        var sec = C.structure[bookIdx] && C.structure[bookIdx].sections[sectionIdx];
+        if (!sec) return [];
+        return sec.articles.map(function (n) { return lawByNumber(n); }).filter(Boolean).map(clone);
+      });
+    },
+
+    // 按条号取条文（支持数字、中文条号、"第一百条"等）
+    getLawByNumber: function (q) {
+      var n = /^\d+$/.test(String(q).trim()) ? parseInt(q, 10)
+        : cn2num(String(q).replace(/第|条|中华人民共和国|民法典/g, '').trim());
+      return delay(30).then(function () {
+        var law = lawByNumber(n);
+        return law ? clone(law) : null;
+      });
+    },
+
+    // 全文检索：在1260条原文中按关键词/语义片段匹配
+    searchLaws: function (query, bookName) {
+      var raw = String(query || '').trim();
+      // 生活口语 -> 法条术语扩展，缓解"用户说的"和"法条写的"之间的语义鸿沟
+      var terms = buildSearchTerms(raw);
+      var numMatch = raw.match(/第?([一二三四五六七八九十百千万零\d]+)条/);
+      return delay(100).then(function () {
+        // 1) 明确的条号查询优先精确返回
+        if (numMatch && /^\d+$|[一二三四五六七八九十百千万零]/.test(numMatch[1])) {
+          var n = /^\d+$/.test(numMatch[1]) ? parseInt(numMatch[1], 10) : cn2num(numMatch[1]);
+          var exact = lawByNumber(n);
+          if (exact && (!bookName || lawPath(exact)[0] === bookName)) {
+            return [clone(Object.assign({}, exact, { _score: 999 }))];
+          }
+        }
+        if (!terms.length) return [];
+        var results = [];
+        for (var i = 0; i < C.articles.length; i++) {
+          var a = C.articles[i];
+          if (bookName && lawPath(a)[0] !== bookName) continue;
+          var text = normalizeQuery(a.t);
+          var best = 0;
+          // 每个查询词独立匹配，取最高分（避免跨词 n-gram 稀释）
+          for (var ti = 0; ti < terms.length; ti++) {
+            var term = terms[ti];
+            var s = 0;
+            if (term.length >= 2 && text.indexOf(term) >= 0) {
+              s = 10 + term.length; // 完整命中，越长分越高
+            } else if (term.length >= 2) {
+              var grams = ngrams(term, 2, Math.min(3, term.length));
+              var hits = 0;
+              for (var g = 0; g < grams.length; g++) {
+                if (text.indexOf(grams[g]) >= 0) hits++;
+              }
+              if (grams.length && hits / grams.length >= 0.6) s = 4 + hits;
+            }
+            if (s > best) best = s;
+          }
+          if (best > 0) results.push(Object.assign({}, a, { _score: best }));
+        }
+        results.sort(function (a, b) { return b._score - a._score || a.n - b.n; });
+        return results.slice(0, 40).map(clone);
       });
     },
 
