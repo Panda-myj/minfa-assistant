@@ -82,7 +82,7 @@
     app.innerHTML =
       '<div class="view home">' +
         '<header class="hero">' +
-          '<div class="hero-tag">便民普法 · AI 助手原型</div>' +
+          '<div class="hero-tag">便民普法 · AI 助手</div>' +
           '<h1>遇到生活法律问题？<br>用一句话找到答案</h1>' +
           '<p class="hero-sub">描述你的情况，快速获取《民法典》条文摘要、通俗解释、处理路径与材料清单。</p>' +
           '<form class="hero-search" id="homeSearchForm">' +
@@ -228,7 +228,7 @@
           '<div class="no-result-icon">🔎</div>' +
           '<b>没有找到匹配的示例内容</b>' +
           '<p>可以尝试换个说法，或用更简短的关键词，如「押金」「加班」「离婚」「借条」。</p>' +
-          '<p class="muted">本原型仅包含有限的示例数据，未覆盖的问题请咨询专业法律人士或拨打 12348。</p>' +
+          '<p class="muted">当前收录的是有限的示例数据，未覆盖的问题请咨询专业法律人士或拨打 12348。</p>' +
         '</div>';
       return;
     }
@@ -414,8 +414,8 @@
         '</div>' +
         '<div class="about-box">' +
           '<b>关于本助手</b>' +
-          '<p>便捷式《民法典》普及与求助助手 · 可参赛原型</p>' +
-          '<p>数据为结构化示例，条文请以官方文本为准。本作品由 Buddy 应用（WorkBuddy）辅助创作。</p>' +
+          '<p>便捷式《民法典》普及与求助助手</p>' +
+          '<p>数据为结构化示例，条文请以官方文本为准。内容仅作普法参考，不构成法律意见。</p>' +
         '</div>' +
         disclaimerHtml() +
       '</div>';
