@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="description" content="便捷式《民法典》普及与求助助手原型：用自然语言快速获取条文摘要、通俗解释、处理路径与材料清单。">
+  <title>民法典助手 · 普法与求助原型</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%230A7A55'/%3E%3Ctext x='50' y='72' font-size='62' text-anchor='middle'%3E%E2%9A%96%EF%B8%8F%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 顶部品牌栏 -->
+    <header class="topbar">
+      <div class="topbar-in">
+        <a class="brand" href="#/">
+          <span class="brand-mark">⚖️</span>
+          <span class="brand-text"><b>民法典助手</b><small>普法 · 求助原型</small></span>
+        </a>
+        <span class="topbar-badge">普法参考</span>
+      </div>
+    </header>
+
+    <!-- 主内容区（由 app.js 渲染） -->
+    <main id="app" class="app-main"></main>
+
+    <!-- 底部导航 -->
+    <nav class="bottom-nav">
+      <a class="nav-item" data-tab="home" href="#/">
+        <span class="ni-icon">🏠</span><span>首页</span>
+      </a>
+      <a class="nav-item" data-tab="categories" href="#/categories">
+        <span class="ni-icon">🗂️</span><span>分类</span>
+      </a>
+      <a class="nav-item" data-tab="search" href="#/search">
+        <span class="ni-icon">🔍</span><span>问答</span>
+      </a>
+      <a class="nav-item" data-tab="profile" href="#/profile">
+        <span class="ni-icon">👤</span><span>我的</span>
+      </a>
+    </nav>
+  </div>
+
+  <!-- 数据层 → 接口层 → 应用层 -->
+  <script src="js/data.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
