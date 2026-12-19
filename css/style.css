@@ -216,11 +216,56 @@ button{cursor:pointer}
 /* 底部导航 */
 .bottom-nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:var(--maxw);
   height:62px;background:rgba(255,255,255,.97);backdrop-filter:blur(10px);border-top:1px solid var(--line);
-  display:grid;grid-template-columns:repeat(4,1fr);z-index:40;padding-bottom:env(safe-area-inset-bottom)}
+  display:grid;grid-template-columns:repeat(5,1fr);z-index:40;padding-bottom:env(safe-area-inset-bottom)}
 .nav-item{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--ink-3);font-size:11px}
 .nav-item .ni-icon{font-size:19px;filter:grayscale(1);opacity:.6}
 .nav-item.active{color:var(--brand);font-weight:600}
 .nav-item.active .ni-icon{filter:none;opacity:1}
+
+/* ===== 民法典全文 ===== */
+.law-entry{display:flex;align-items:center;gap:12px;margin:14px 16px 0;padding:15px 16px;
+  background:linear-gradient(115deg,#0A7A55,#0B9568);border-radius:14px;color:#fff;text-decoration:none;
+  box-shadow:0 6px 18px rgba(10,122,85,.18)}
+.law-entry:active{opacity:.9}
+.le-icon{font-size:28px;flex:0 0 auto}
+.le-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.le-main b{font-size:15px}
+.le-main small{font-size:11.5px;color:rgba(255,255,255,.85)}
+.le-arrow{font-size:22px;opacity:.8}
+.law-search-wrap{margin:12px 16px 4px}
+.law-search-form{display:flex;align-items:center;gap:8px;background:#fff;border:1.5px solid var(--line);
+  border-radius:12px;padding:5px 5px 5px 13px}
+.law-search-form .s-icon{font-size:16px;opacity:.6}
+.law-search-form input{flex:1;min-width:0;border:none;outline:none;font-size:14px;background:transparent;color:var(--ink)}
+.law-search-form button{border:none;background:var(--brand);color:#fff;font-size:13px;font-weight:600;
+  padding:8px 16px;border-radius:9px;white-space:nowrap}
+.section-title{font-size:13px;font-weight:600;color:var(--ink-2);margin:16px 16px 8px}
+.law-book-row,.law-section-row,.law-article-row,.law-result-row{display:flex;align-items:center;gap:11px;
+  background:var(--card);border:1px solid var(--line);border-radius:11px;padding:12px 13px;margin:0 16px 9px;
+  text-decoration:none;color:var(--ink)}
+.law-book-row:active,.law-section-row:active,.law-article-row:active,.law-result-row:active{background:#FAFCFB}
+.lb-icon{font-size:23px;flex:0 0 auto;width:34px;text-align:center}
+.law-book-row .row-main,.law-section-row .row-main,.law-result-row .row-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.law-book-row b,.law-section-row b{font-size:14.5px}
+.row-main small{font-size:11.5px;color:var(--ink-2)}
+.law-section-row small{color:var(--ink-3)}
+.law-num{flex:0 0 auto;font-size:12px;font-weight:700;color:var(--brand);background:var(--brand-soft);
+  padding:3px 9px;border-radius:999px;white-space:nowrap}
+.law-preview{font-size:13px;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.law-path{font-size:11px;color:var(--ink-3);display:block;margin-bottom:3px}
+.law-full-card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 17px;margin:14px 16px 0}
+.law-para{font-size:15px;line-height:1.85;color:var(--ink);margin:0 0 12px}
+.law-para:last-child{margin-bottom:0}
+.law-actions{display:flex;gap:10px;margin:14px 16px 0}
+.law-actions .btn-ghost{flex:1;text-align:center;text-decoration:none;border:1px solid var(--line);
+  background:#fff;color:var(--brand);font-size:13px;font-weight:600;padding:11px;border-radius:10px;cursor:pointer}
+.law-actions .btn-ghost:active{background:var(--brand-soft)}
+.result-count{font-size:12px;color:var(--ink-2);margin:8px 16px 4px}
+.law-code-link{display:flex;align-items:center;justify-content:space-between;cursor:pointer}
+.law-code-link span{font-size:11px;color:var(--brand);font-weight:600}
+.loading{text-align:center;color:var(--ink-3);padding:30px;font-size:13px}
+.no-result{text-align:center;color:var(--ink-2);padding:40px 20px;font-size:14px}
+.no-result span{font-size:12px;color:var(--ink-3)}
 
 /* 桌面端预览：给页面加一点留白背景 */
 @media (min-width:560px){
